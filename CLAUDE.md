@@ -149,3 +149,27 @@ All game constants are centralized in `src/engine/config.py`:
 - Camera smoothing uses linear interpolation: `pos += (target - pos) * smoothing`
 - Sprites fall back to colored rectangles if image loading fails
 
+## Takeaways
+
+### Architectural Principles
+
+**Separation of Concerns**:
+- Entities (Player, Enemy, etc.) handle their own behavior - input, movement, internal state
+- Game states (PlayingState, etc.) orchestrate game rules - boundaries, collisions, win/lose conditions
+- Systems (Camera, Physics, etc.) provide services without enforcing game-specific rules
+- **Pitfall to avoid**: Don't add world/camera/boundary knowledge to entity classes
+
+**Where Constraints Belong**:
+- Entities provide *capabilities* (methods that can be called) without automatically enforcing world rules
+- Game states apply *constraints* by calling entity methods after updates
+- **Example**: `Entity.clamp_to_bounds()` exists but isn't called automatically - `PlayingState.update()` decides when to apply it
+- **Pitfall to avoid**: Don't hardcode world-specific constraints in base classes or reusable components
+
+**State Manager as Orchestrator**:
+- Game states own world-level data (dimensions, level info, game rules)
+- Game states coordinate between systems (player updates → apply bounds → update camera)
+- This is where multi-system logic lives
+- **Pitfall to avoid**: Don't scatter game rules across entity classes or create circular dependencies between systems
+
+**Design Question to Ask**: "Who should know about this?" If it involves multiple systems or is context-specific, it belongs in the game state, not in the entity.
+
