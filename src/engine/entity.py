@@ -62,6 +62,19 @@ class Entity:
         """
         return (self.x + self.width // 2, self.y + self.height // 2)
 
+    def clamp_to_bounds(self, min_x, min_y, max_x, max_y):
+        """
+        Constrain entity position within specified bounds
+
+        Args:
+            min_x: Minimum x coordinate
+            min_y: Minimum y coordinate
+            max_x: Maximum x coordinate
+            max_y: Maximum y coordinate
+        """
+        self.x = max(min_x, min(self.x, max_x - self.width))
+        self.y = max(min_y, min(self.y, max_y - self.height))
+
 
 class SpriteEntity(Entity):
     """Entity with sprite rendering"""

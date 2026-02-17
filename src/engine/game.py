@@ -18,14 +18,20 @@ class PlayingState(GameState):
         self.camera = None
         self.player = None
         self.entities = []
+        self.world_width = 0
+        self.world_height = 0
 
     def enter(self):
         """Initialize playing state"""
+        # Set world dimensions
+        self.world_width = 1600
+        self.world_height = 1200
+
         # Create player at center of world
         self.player = Player(400, 300)
 
-        # Create camera (world size 1600x1200 for now)
-        self.camera = Camera(1600, 1200)
+        # Create camera
+        self.camera = Camera(self.world_width, self.world_height)
         self.camera.set_target(self.player)
 
         # Add player to entities
@@ -49,6 +55,9 @@ class PlayingState(GameState):
         # Update player
         self.player.handle_input(keys)
         self.player.update(dt)
+
+        # Constrain player to world bounds
+        self.player.clamp_to_bounds(0, 0, self.world_width, self.world_height)
 
         # Update other entities
         for entity in self.entities:
