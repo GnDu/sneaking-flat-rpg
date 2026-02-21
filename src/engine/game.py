@@ -8,6 +8,7 @@ from src.engine.config import (
 from src.engine.game_state import GameStateManager, GameState, GameStateType
 from src.engine.camera import Camera
 from src.engine.player import Player
+from src.engine.tilemap import Tilemap
 
 
 class PlayingState(GameState):
@@ -17,18 +18,21 @@ class PlayingState(GameState):
         super().__init__(game)
         self.camera = None
         self.player = None
+        self.tilemap = None
         self.entities = []
         self.world_width = 0
         self.world_height = 0
 
     def enter(self):
         """Initialize playing state"""
-        # Set world dimensions
-        self.world_width = 1600
-        self.world_height = 1200
+        # Load tilemap – world dimensions come from the map itself
+        self.tilemap = Tilemap.load_from_file("assets/maps/test_map.json")
+        self.world_width = self.tilemap.pixel_width
+        self.world_height = self.tilemap.pixel_height
 
-        # Create player at center of world
-        self.player = Player(400, 300)
+        # Spawn player one tile in from the top-left corner
+        tile_size = self.tilemap.tile_size
+        self.player = Player(tile_size * 2, tile_size * 2)
 
         # Create camera
         self.camera = Camera(self.world_width, self.world_height)
@@ -49,12 +53,27 @@ class PlayingState(GameState):
 
     def update(self, dt):
         """Update game logic"""
-        # Get keyboard state
         keys = pygame.key.get_pressed()
 
-        # Update player
+        # Save position before movement for collision rollback
+        prev_x, prev_y = self.player.x, self.player.y
+
         self.player.handle_input(keys)
         self.player.update(dt)
+
+        # Tile collision resolution – resolve axes independently so the
+        # player can slide along walls instead of stopping dead.
+        if not self._is_position_passable(self.player.x, self.player.y):
+            # Try keeping only the x movement (slide along wall in y direction)
+            if self._is_position_passable(self.player.x, prev_y):
+                self.player.y = prev_y
+            # Try keeping only the y movement (slide along wall in x direction)
+            elif self._is_position_passable(prev_x, self.player.y):
+                self.player.x = prev_x
+            else:
+                # Fully blocked – restore both axes
+                self.player.x = prev_x
+                self.player.y = prev_y
 
         # Constrain player to world bounds
         self.player.clamp_to_bounds(0, 0, self.world_width, self.world_height)
@@ -67,12 +86,23 @@ class PlayingState(GameState):
         # Update camera
         self.camera.update(dt)
 
+    def _is_position_passable(self, x, y):
+        """Check all four corners of the player's rect for tile passability."""
+        w = self.player.width - 1
+        h = self.player.height - 1
+        return (
+            self.tilemap.is_passable(x,     y)
+            and self.tilemap.is_passable(x + w, y)
+            and self.tilemap.is_passable(x,     y + h)
+            and self.tilemap.is_passable(x + w, y + h)
+        )
+
     def render(self, screen):
         """Render game"""
         screen.fill(BLACK)
 
-        # Draw background grid (for visual reference)
-        self._draw_grid(screen)
+        # Draw tilemap
+        self.tilemap.render(screen, self.camera)
 
         # Render all entities
         for entity in self.entities:
@@ -81,27 +111,6 @@ class PlayingState(GameState):
         # Draw debug info
         if DEBUG_MODE:
             self._draw_debug_info(screen)
-
-    def _draw_grid(self, screen):
-        """Draw a grid for visual reference"""
-        grid_color = (30, 30, 30)
-        tile_size = 32
-
-        # Calculate visible grid range
-        start_x = int(self.camera.x // tile_size) * tile_size
-        start_y = int(self.camera.y // tile_size) * tile_size
-        end_x = start_x + SCREEN_WIDTH + tile_size
-        end_y = start_y + SCREEN_HEIGHT + tile_size
-
-        # Draw vertical lines
-        for x in range(start_x, end_x, tile_size):
-            screen_x, _ = self.camera.apply_pos(x, 0)
-            pygame.draw.line(screen, grid_color, (screen_x, 0), (screen_x, SCREEN_HEIGHT))
-
-        # Draw horizontal lines
-        for y in range(start_y, end_y, tile_size):
-            _, screen_y = self.camera.apply_pos(0, y)
-            pygame.draw.line(screen, grid_color, (0, screen_y), (SCREEN_WIDTH, screen_y))
 
     def _draw_debug_info(self, screen):
         """Draw debug information"""
